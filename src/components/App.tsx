@@ -1,8 +1,10 @@
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import React, { Component } from "react";
 import DWTEditBar from "./DWTEditBar";
 import DWTScan from "./DWTScan";
 import DWTUploadAndSave from "./DWTUploadAndSave";
 import OutputMessage from "./OutputMessage";
+import ConfirmBackDialog from "./ConfirmBackDialog";
 import { DwtUIOperations } from "./tools/dwtUIOperations";
 import {
   DWTEnvironment,
@@ -21,13 +23,18 @@ export interface DWTAppProps {
   /** Show the logo header (default: true) */
   showHeader?: boolean;
   strFileNameWithoutExt?: string;
-  scannedFileDetails?: (data: { fileName: string; fileAddress: string }) => void; // Adjust the type as needed
+  scannedFileDetails?: (data: {
+    fileName: string;
+    fileAddress: string;
+  }) => void;
 }
 
 const containerId = "dwtcontrolContainer";
 
 interface DWTAppState {
   serviceState: "checking" | "ready" | "error";
+  isBackDialogOpen: boolean;
+  scannerResetToken: number;
 }
 
 export default class DWTApp extends Component<DWTAppProps, DWTAppState> {
@@ -36,6 +43,8 @@ export default class DWTApp extends Component<DWTAppProps, DWTAppState> {
 
   state: DWTAppState = {
     serviceState: "checking",
+    isBackDialogOpen: false,
+    scannerResetToken: 0,
   };
 
   static defaultProps: DWTAppProps = {
@@ -74,12 +83,30 @@ export default class DWTApp extends Component<DWTAppProps, DWTAppState> {
     });
   };
 
-  private handleSaveToLocal(res) {
+  private handleBackClick = () => {
+    this.setState({ isBackDialogOpen: true });
+  };
+
+  private handleCancelBack = () => {
+    this.setState({ isBackDialogOpen: false });
+  };
+
+  private handleConfirmBack = () => {
+    this.setState({ isBackDialogOpen: false });
+    window.history.back();
+  };
+
+  private handleScannerChange = () => {
+    this.setState((state) => ({
+      scannerResetToken: state.scannerResetToken + 1,
+    }));
+  };
+
+  private handleSaveToLocal(res?: { fileName: string; filePath: string }) {
     const { scannedFileDetails } = this.props;
     if (scannedFileDetails && res) {
-      scannedFileDetails(res);
+      scannedFileDetails({ fileName: res.fileName, fileAddress: res.filePath });
     }
-
   }
 
   render() {
@@ -114,28 +141,53 @@ export default class DWTApp extends Component<DWTAppProps, DWTAppState> {
             </div>
             <div className="ds-dwt-content ds-dwt-center">
               <div className="ds-dwt-header">
-                <h1>Scan and upload documents in browsers</h1>
+                <button
+                  type="button"
+                  aria-label="Go back"
+                  title="Go back"
+                  onClick={this.handleBackClick}
+                  className="ds-back-button"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M19 12H5m0 0 7 7m-7-7 7-7"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+                <h1>Document Scanner</h1>
               </div>
             </div>
           </>
         )}
+        <ConfirmBackDialog open={this.state.isBackDialogOpen} onCancel={this.handleCancelBack} onContinue={this.handleConfirmBack} />
         <div className="ds-dwt-content ds-dwt-center">
           <div
             aria-disabled={!serviceReady}
             aria-busy={serviceState === "checking"}
             inert={!serviceReady}
-            style={{
-              opacity: serviceReady ? 1 : 0.45,
-              pointerEvents: serviceReady ? "auto" : "none",
-            }}
+            className={serviceReady ? "ds-service-ready" : "ds-service-unavailable"}
           >
             <div id="DWTcontainerTop">
               <DWTEditBar dwtUtil={this.dwtUtil} />
               <div id={containerId} />
             </div>
             <div id="ScanWrapper">
-              <DWTScan dwtUtil={this.dwtUtil} />
+              <DWTScan
+                dwtUtil={this.dwtUtil}
+                onScannerChange={this.handleScannerChange}
+              />
               <DWTUploadAndSave
+                key={this.state.scannerResetToken}
                 dwtUtil={this.dwtUtil}
                 strFileNameWithoutExt={strFileNameWithoutExt || undefined}
                 scannedFileDetails={(res) => this.handleSaveToLocal(res)}
