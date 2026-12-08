@@ -1,0 +1,20 @@
+.ds-back-dialog .MuiBackdrop-root { background-color: rgba(0, 0, 0, 0.72); }
+.ds-back-dialog .MuiDialog-paper {
+  box-sizing: border-box; margin: 16px; width: 540px; max-width: calc(100vw - 32px);
+  height: min(322px, calc(100vh - 32px)); min-height: 0; border-radius: 20px;
+  overflow: hidden; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+}
+.ds-back-dialog-title { padding: 22px 30px !important; background: #edf2ff; color: #202124; font-size: 26px !important; font-weight: 500 !important; line-height: 1.4 !important; }
+.ds-back-dialog-content { padding: 24px 30px 0 !important; flex: 1 1 auto !important; overflow-y: auto !important; color: #757575; font-size: clamp(14px, 2.4vw, 18px); line-height: 1.5; }
+.ds-back-dialog-actions { padding: 0 30px 32px !important; gap: 28px !important; }
+.ds-back-dialog-button { flex: 1; min-width: 0 !important; min-height: 48px; border-radius: 4px !important; font-size: 16px !important; font-weight: 600 !important; letter-spacing: .06em !important; }
+.ds-back-dialog-cancel { border-color: #2f4fa7 !important; color: #2f4fa7 !important; }
+.ds-back-dialog-cancel:hover { border-color: #263f86 !important; background: rgba(47,79,167,.04) !important; }
+.ds-back-dialog-continue { background: #2f4fa7 !important; }
+.ds-back-dialog-continue:hover { background: #263f86 !important; }
+@media (max-width: 599px) {
+  .ds-back-dialog .MuiDialog-paper { margin: 12px; width: calc(100vw - 24px); max-width: calc(100vw - 24px); height: auto; max-height: calc(100dvh - 24px); }
+  .ds-back-dialog-title { padding: 16px 20px !important; font-size: 22px !important; }
+  .ds-back-dialog-content { padding: 16px 20px 0 !important; flex: 0 0 auto !important; overflow-y: visible !important; }
+  .ds-back-dialog-actions { padding: 0 20px 20px !important; margin-top: 12px !important; gap: 12px !important; }
+}
