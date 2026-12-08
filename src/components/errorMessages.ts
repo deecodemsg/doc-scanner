@@ -1,0 +1,27 @@
+const errorMessages = {
+  scannerRequired: "Please select a scanner before saving.",
+  documentRequired: "Please scan or import a document before saving.",
+  saveDialogUnavailable: "Unable to open the save dialog. Please try again.",
+  savedLocationUnconfirmed: "The saved file location could not be confirmed. Please try again.",
+  saveFailed: "Unable to save the document. Please try again.",
+  fileNameRequired: "File name is required.",
+  invalidFileName: "Use only letters, numbers, hyphens, or underscores.",
+  saveCancelled: "Save cancelled. Your document was not saved.",
+  licenseUnverified: "We couldn't verify the scanner license. Please check the configured license key or contact your administrator.",
+  serviceInitializationFailed: "Dynamic Web TWAIN could not initialize. Check the service installation and try again.",
+  serviceVersionUnverified: (sdkVersion: string) => `Could not verify the Dynamic Web TWAIN Service version. Install a compatible service version for SDK ${sdkVersion}, then check again.`,
+  serviceVersionMismatch: (serviceVersion: string, sdkVersion: string) => `Dynamic Web TWAIN Service version ${serviceVersion} is incompatible with JavaScript SDK version ${sdkVersion}. Install a matching service version, then check again.`,
+  deviceDiscoveryFailed: (detail: string) => `Dynamic Web TWAIN could not load scanner devices: ${detail}`,
+  serviceLicenseExpired: "The scanner service license has expired. Please contact your administrator to renew it.",
+  serviceInstallationMissing: "Please make sure the Dynamsoft Service has been installed. If the problem continues, please contact your administrator.",
+  scannerNotFound: "No scanner found. Please connect and turn on your scanner, then try again. If it’s already connected, make sure its driver is installed.",
+  scannerServiceUnavailable: "We couldn't connect to the scanner service. Please make sure your scanner is connected and the scanning service is installed and running, then refresh this page. If the problem continues, contact your administrator.",
+  cropAreaRequired: "failed. Please first select the area you'd like to crop.",
+  scanScannerUnavailable: "We couldn't complete the scan. Make sure the selected scanner is powered on and connected, then try again.",
+  scanCameraUnavailable: "We couldn't scan a document. Check that your webcam is connected and allow camera access, then try again.",
+  scanFailed: "The scan couldn't be completed. Please try again.",
+  previousScanRemovalFailed: "Could not remove the previous scan. Please try again.",
+  deviceSelectionFailed: "Device selecting failed!",
+};
+
+export default errorMessages;
