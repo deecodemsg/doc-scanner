@@ -1,0 +1,28 @@
+ transform: {
+    "^.+\\.(ts|tsx)$": ["ts-jest", { tsconfig: "tsconfig.json" }],
+  },
+  moduleNameMapper: {
+    "\\.css$": "<rootDir>/jest.styleMock.cjs",
+  },
+  setupFilesAfterEnv: ["<rootDir>/jest.setup.cjs"],
+
+................
+module.exports = {};
+
+................
+The 15 files I changed today:
+- src/components/App.tsx
+- src/components/ConfirmBackDialog.tsx
+- src/components/ConfirmBackDialog.css
+- src/components/DWTMessageContainer.tsx
+- src/components/errorMessages.ts
+- src/components/OutputMessage.tsx
+- src/components/DWTUploadAndSave.tsx
+- src/components/DWTScan.tsx
+- src/components/tools/dwtUIOperations.ts
+- public/assets/Styles/style.css
+- src/components/DWTUploadAndSave.test.tsx
+- src/components/tools/dwtUIOperations.test.ts
+- src/styles.d.ts
+- jest.config.cjs
+- jest.styleMock.cjs
