@@ -1,6 +1,8 @@
-import React, { Component } from "react";
-import { getEl, getInputEl, getSelectEl } from "./tools/common";
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+import React, { Component, type ChangeEvent } from "react";
+import { getInputEl, getSelectEl } from "./tools/common";
 import { DwtUIOperations } from "./tools/dwtUIOperations";
+import errorMessages from "./errorMessages";
 
 interface Props {
   dwtUtil: DwtUIOperations;
@@ -15,10 +17,28 @@ interface Props {
 interface State {
   strFileNameWithoutExt: string;
   strExtension: string;
-  folderLocation: string;
   bAllPages: boolean;
   savedPath: string;
   saveErrorMessage: string;
+  filenameErrorMessage: string;
+  isSaving: boolean;
+  saveStatusMessage: string;
+}
+
+interface SavedFile {
+  name: string;
+  path: string;
+}
+
+function isSavedFile(result: unknown): result is SavedFile {
+  return (
+    typeof result === "object" &&
+    result !== null &&
+    "name" in result &&
+    typeof result.name === "string" &&
+    "path" in result &&
+    typeof result.path === "string"
+  );
 }
 
 export default class DWTUploadAndSave extends Component<Props, State> {
@@ -27,10 +47,12 @@ export default class DWTUploadAndSave extends Component<Props, State> {
     this.state = {
       strFileNameWithoutExt: props.strFileNameWithoutExt || "WebTWAINImage",
       strExtension: "pdf",
-      folderLocation: "",
       bAllPages: true,
       savedPath: "",
       saveErrorMessage: "",
+      filenameErrorMessage: "",
+      isSaving: false,
+      saveStatusMessage: "",
     };
   }
 
@@ -38,58 +60,32 @@ export default class DWTUploadAndSave extends Component<Props, State> {
     this.props.dwtUtil.setSaveButtonEnabled(false);
   }
 
-  async setFolderLocation(evt: React.ChangeEvent<HTMLSelectElement>) {
-    // try {
-    //   const folder = evt.target.value.toLowerCase();
-    //   this.setState({ folderLocation: folder });
-    //   const dirHandle = await (window as any).showDirectoryPicker({
-    //     mode: "readwrite",
-    //     startIn: folder, // This sets the default directory
-    //   });
-    //   console.log("User selected:", dirHandle.name);
-    // } catch (err) {
-    //   console.error("User cancelled or denied access:", err);
-    // }
-    const folder = evt.target.value;
-    this.setState({ folderLocation: folder });
-  }
+  private handleUploadDoc = async () => {
+    const {
+      strFileNameWithoutExt,
+      strExtension,
+      bAllPages,
+    } = this.state;
+    this.setState({
+      savedPath: "",
+      saveErrorMessage: "",
+      saveStatusMessage: "",
+    });
 
-  private submitToServer() {
-    const { dwtUtil } = this.props;
-    const sourceEl = getSelectEl("source");
-  }
-
-  private handleUploadDoc() {
-    const { strFileNameWithoutExt, strExtension, bAllPages, folderLocation } =
-      this.state;
-    this.props.dwtUtil
-      .save(
-        "server",
-        strFileNameWithoutExt,
-        strExtension,
-        bAllPages.toString(),
-        folderLocation,
-      )
-      .then((res) => console.log("data", res));
-  }
-
-  private handleSaveToLocal = () => {
-    const { strFileNameWithoutExt, strExtension, bAllPages } = this.state;
-    this.setState({ savedPath: "", saveErrorMessage: "" });
-
-    const scanner = getSelectEl("source")?.value.trim();
-    if (!scanner || scanner === "Choose...") {
-      this.showSaveError("Please select a scanner before saving.");
+    const filenameError = this.validateFileName(strFileNameWithoutExt);
+    if (filenameError) {
+      this.setState({ filenameErrorMessage: filenameError });
       return;
     }
 
-    if (!strFileNameWithoutExt.trim()) {
-      this.showSaveError("Please enter a file name before saving.");
+    const scanner = getSelectEl("source")?.value.trim();
+    if (!scanner || scanner === "Choose...") {
+      this.showSaveError(errorMessages.scannerRequired);
       return;
     }
 
     if (!this.props.dwtUtil.hasImagesInBuffer()) {
-      this.showSaveError("Please scan or import a document before saving.");
+      this.showSaveError(errorMessages.documentRequired);
       return;
     }
 
@@ -100,35 +96,61 @@ export default class DWTUploadAndSave extends Component<Props, State> {
       bAllPages.toString(),
     );
     if (!savePromise) {
-      this.showSaveError("Unable to start saving. Please try again.");
+      this.showSaveError(errorMessages.saveDialogUnavailable);
       return;
     }
 
-    savePromise.then((res) => {
-      if (!res) {
-        this.setState({
-          saveErrorMessage: "Please choose a save location to continue.",
-        });
+    this.setState({ isSaving: true });
+    try {
+      const result = await savePromise;
+      if (!result) {
+        const message = errorMessages.saveCancelled;
+        this.props.dwtUtil.showInfoMessage(message);
         return;
       }
-      if (!res.name || !res.path) {
+
+      if (!isSavedFile(result)) {
         this.showSaveError(
-          "The file name or save location is missing. Please choose both and try again.",
+          errorMessages.savedLocationUnconfirmed,
         );
         return;
       }
-      this.setState({ savedPath: res.path });
-      this.props.scannedFileDetails && this.props.scannedFileDetails({ fileName: res.name, filePath: res.path });
-    }).catch((error: unknown) => {
+
+      this.setState({
+        savedPath: result.path,
+        saveStatusMessage: "Document saved successfully.",
+      });
+      this.props.scannedFileDetails?.({
+        fileName: result.name,
+        filePath: result.path,
+      });
+    } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
           : typeof error === "string"
             ? error
-            : "Unable to save the document. Please try again.";
+            : typeof error === "object" &&
+                error !== null &&
+                "message" in error &&
+                typeof error.message === "string"
+              ? error.message
+              : errorMessages.saveFailed;
       this.showSaveError(message);
-    });
+    } finally {
+      this.setState({ isSaving: false });
+    }
   };
+
+  private validateFileName(fileName: string) {
+    if (!fileName.trim()) {
+      return errorMessages.fileNameRequired;
+    }
+    if (!/^[a-zA-Z0-9_-]+$/.test(fileName)) {
+      return errorMessages.invalidFileName;
+    }
+    return "";
+  }
 
   private showSaveError(message: string) {
     this.setState({ saveErrorMessage: message });
@@ -136,7 +158,7 @@ export default class DWTUploadAndSave extends Component<Props, State> {
   }
 
   private handleImageExtensionChange(
-    evt: React.ChangeEvent<HTMLSelectElement>,
+    evt: ChangeEvent<HTMLSelectElement>
   ) {
     const strNewExtension = evt.target.value.toLowerCase();
     const currentPage = getInputEl("CurrentPage");
@@ -167,40 +189,59 @@ export default class DWTUploadAndSave extends Component<Props, State> {
     const {
       strFileNameWithoutExt,
       strExtension,
-      bAllPages,
-      folderLocation,
       savedPath,
       saveErrorMessage,
+      isSaving,
+      saveStatusMessage,
     } = this.state;
 
     return (
       <>
         <div
           id="divUpload"
-          className="divinput mt30"
-          style={{ position: "relative" }}
+          className="divinput mt30 ds-upload-heading"
         >
           <ul>
             <li>
-              <div className="divType">Save Documents</div>
+              <div className="divType">Save &amp; Upload</div>
             </li>
           </ul>
         </div>
         <div className="divinput ds-save-panel">
           <div id="divSaveDetail">
-            <ul>
-              <li className="ds-save-file-row">
-                <label htmlFor="fileName">File Name:</label>
+            <div className="ds-save-form-grid">
+              <div className="ds-save-field">
+                <label htmlFor="fileName">Document Name</label>
                 <input
                   id="fileName"
                   type="text"
-                  className="ds-save-file-name"
+                  className={`ds-save-file-name ${this.state.filenameErrorMessage ? "invalid" : ""}`}
                   value={strFileNameWithoutExt}
-                  onChange={(e) =>
-                    this.setState({ strFileNameWithoutExt: e.target.value })
+                  aria-invalid={Boolean(this.state.filenameErrorMessage)}
+                  aria-describedby={
+                    this.state.filenameErrorMessage ? "filename-error" : undefined
                   }
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, "");
+                    this.setState({
+                      strFileNameWithoutExt: cleaned,
+                      filenameErrorMessage: this.validateFileName(raw),
+                    });
+                  }}
                 />
-                <span aria-hidden="true">.</span>
+                {this.state.filenameErrorMessage && (
+                  <p
+                    id="filename-error"
+                    className="filename-error"
+                    role="alert"
+                  >
+                    {this.state.filenameErrorMessage}
+                  </p>
+                )}
+              </div>
+              <div className="ds-save-field">
+                <label htmlFor="fileType">File Format</label>
                 <select
                   size={1}
                   id="fileType"
@@ -208,135 +249,57 @@ export default class DWTUploadAndSave extends Component<Props, State> {
                   value={strExtension}
                   onChange={(e) => this.handleImageExtensionChange(e)}
                 >
-                  <option value="pdf">pdf</option>
-                  <option value="tif">tif</option>
-                  <option value="jpg">jpg</option>
-                  <option value="png">png</option>
-                  <option value="bmp">bmp</option>
+                  <option value="pdf">.pdf</option>
+                  <option value="tif">.tif</option>
+                  <option value="jpg">.jpg</option>
+                  <option value="png">.png</option>
+                  <option value="bmp">.bmp</option>
                 </select>
-              </li>
-              <li>
-                <span> Pages: </span>
-                <label htmlFor="CurrentPage" style={{ marginLeft: "5px" }}>
-                  <input
-                    type="radio"
-                    id="CurrentPage"
-                    checked={!bAllPages}
-                    onChange={() => this.setState({ bAllPages: false })}
-                    name="Pages"
-                  />
-                  Current Page&nbsp;
-                </label>
-                <label htmlFor="AllPages">
-                  <input
-                    type="radio"
-                    id="AllPages"
-                    checked={bAllPages}
-                    onChange={() => this.setState({ bAllPages: true })}
-                    name="Pages"
-                  />
-                  All Pages
-                </label>
-              </li>
-              <li style={{ display: "none" }}>
-                <span
-                  className="customInfo"
-                  onMouseOver={() => {
-                    const el = getEl("customDetail");
-                    if (el) el.style.display = "";
-                  }}
-                  onMouseOut={() => {
-                    const el = getEl("customDetail");
-                    if (el) el.style.display = "none";
-                  }}
-                >
-                  Optional Custom Info <i className="fa fa-download" />
-                </span>
-                :
-                <div style={{ display: "none" }} id="customDetail">
-                  You can input any custom info to be uploaded with your images.
-                </div>
-                <input type="text" id="txt_CustomInfo" />
-              </li>
-              {/* <hr />
-              <li>
-                <div>
-                  Upload Document to:{" "}
-                  <span style={{ color: "red" }}>
-                    (* It will upload to server folder)
-                  </span>
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <select
-                    className="custom-select"
-                    style={{ width: "70%", marginRight: "8px" }}
-                    id="save-doc"
-                    size={1}
-                    value={folderLocation}
-                    onChange={(e) => {
-                      this.setFolderLocation(e);
-                    }}
-                  >
-                    <option value="Downloads">Download Folder</option>
-                  </select>
-                  <input
-                    id="btnUpload"
-                    className="btnOrg"
-                    type="button"
-                    value="Upload"
-                    onClick={() => this.handleUploadDoc()}
-                  />
-                </div>
-              </li> */}
-              <hr />
-              <li>
-                <span>Save in Local Directory:</span>
-                <input
+              </div>
+            </div>
+            <input type="text" id="txt_CustomInfo" hidden />
+              <button
                   id="btnSave"
-                  className="btnOrg"
                   type="button"
-                  value="Save to Local Drive &gt;"
-                  style={{
-                    padding: "8px 12px",
-                    margin: "8px",
-                    fontSize: "14px",
-                  }}
-                  onClick={() => this.handleSaveToLocal()}
-                />
-                {saveErrorMessage && (
-                  <div
-                    role="alert"
-                    style={{
-                      margin: "4px 8px 0",
-                      color: "#D32F2F",
-                      overflowWrap: "anywhere",
-                    }}
+                  className="ds-upload-file-button"
+                  disabled={isSaving}
+                  onClick={this.handleUploadDoc}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
                   >
+                    <path
+                      d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  {isSaving ? "Choose location..." : "Upload File"}
+                </button>
+                {saveErrorMessage && (
+                  <div className="ds-save-feedback ds-save-error" role="alert">
                     {saveErrorMessage}
                   </div>
                 )}
-                {savedPath && (
-                  <div
-                    role="status"
-                    style={{
-                      margin: "4px 8px 0",
-                      color: "#2F4FA7",
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                   {savedPath}
+                {saveStatusMessage && (
+                  <div className="ds-save-feedback ds-save-success" role="status">
+                    {saveStatusMessage}
                   </div>
                 )}
-              </li>
-            </ul>
+                <div className="ds-saved-folder" role="status">
+                  <strong>Saved Folder Detail:</strong>
+                  <div>
+                    {savedPath || "Choose a location to see the saved path."}
+                  </div>
+                </div>
           </div>
-          <div id="divUploadedFiles" style={{ display: "none" }}>
+          <div id="divUploadedFiles" hidden>
             <div id="resultWrap" />
           </div>
         </div>
